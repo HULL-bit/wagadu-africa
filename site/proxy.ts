@@ -3,7 +3,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { routing } from "./i18n/routing";
 
 const CANONICAL_HOST = "wagadu-africa.org";
-const NON_CANONICAL_HOSTS = ["wagadu-africa.com", "wagadu-africa.net"];
+const NON_CANONICAL_HOSTS = [
+  "www.wagadu-africa.org",
+  "wagadu-africa.com",
+  "www.wagadu-africa.com",
+  "wagadu-africa.net",
+  "www.wagadu-africa.net",
+];
 
 const intlMiddleware = createMiddleware(routing);
 

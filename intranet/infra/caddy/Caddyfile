@@ -19,13 +19,17 @@
 	reverse_proxy site:3000
 }
 
-# Domaine alternatif (ex. .com) — redirection permanente vers le domaine
-# principal plutôt que de servir le même contenu sur deux domaines (évite le
-# contenu dupliqué en SEO). WEBSITE_DOMAIN_ALT doit toujours avoir une vraie
-# valeur dans .env (une adresse de bloc Caddy vide invaliderait tout le
-# fichier) — mettre la même valeur que WEBSITE_DOMAIN si aucun second
-# domaine n'est réellement possédé.
-{$WEBSITE_DOMAIN_ALT} {
+# www. et domaine alternatif (ex. .com) — redirection permanente vers le
+# domaine principal plutôt que de servir le même contenu sous plusieurs noms
+# (évite le contenu dupliqué en SEO). Chaque nom doit avoir un enregistrement
+# DNS vers le VPS pour que Caddy obtienne son certificat.
+# Caddy refuse deux blocs pour une même adresse : WEBSITE_DOMAIN_ALT doit
+# donc être différent de WEBSITE_DOMAIN. Si aucun second domaine n'est
+# possédé, supprimer les deux lignes {$WEBSITE_DOMAIN_ALT} ci-dessous (et la
+# virgule de la ligne www.{$WEBSITE_DOMAIN}).
+www.{$WEBSITE_DOMAIN},
+{$WEBSITE_DOMAIN_ALT},
+www.{$WEBSITE_DOMAIN_ALT} {
 	redir https://{$WEBSITE_DOMAIN}{uri} permanent
 }
 

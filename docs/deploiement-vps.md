@@ -60,13 +60,14 @@ c'est le premier réflexe à vérifier (`ls -laZ` sur le fichier concerné).
 
 ## 2. Configurer les noms de domaine (DNS)
 
-Trois domaines doivent pointer vers l'IP du VPS **avant** le premier
+Ces domaines doivent pointer vers l'IP du VPS **avant** le premier
 démarrage (Caddy a besoin de résoudre le domaine pour obtenir son certificat
 Let's Encrypt — sans ça, il réessaiera en boucle sans jamais réussir) :
 
 | Domaine | Sert à |
 |---|---|
 | `wagadu-africa.org` | Site public (Next.js) |
+| `www.wagadu-africa.org` | Redirection 301 vers `wagadu-africa.org` |
 | `cms.wagadu-africa.org` | Directus (admin + API) |
 | `intranet.wagadu-africa.org` | Hub (équipe interne) |
 
@@ -76,21 +77,24 @@ enregistrements **A** (et **AAAA** si le VPS a une IPv6) :
 ```
 Type  Nom                    Valeur
 A     @ (ou wagadu-africa.org)   <IP_DU_VPS>
+A     www                    <IP_DU_VPS>
 A     cms                    <IP_DU_VPS>
 A     intranet               <IP_DU_VPS>
 ```
 
-Si `www.wagadu-africa.org` doit aussi fonctionner, ajouter un CNAME vers
-`wagadu-africa.org` (ou une 2ᵉ entrée A) et un domaine Caddy supplémentaire —
-pas fait par défaut ici pour rester minimal.
+Pour `www`, un CNAME vers `wagadu-africa.org` fonctionne aussi à la place
+de l'entrée A. Caddy obtient un certificat pour `www.wagadu-africa.org` et
+le redirige en 301 vers `wagadu-africa.org` (une seule adresse canonique pour
+le SEO) — rien à ajouter dans `.env`, le nom est dérivé de `WEBSITE_DOMAIN`.
 
 Vérifier la propagation avant de continuer :
 
 ```bash
 dig +short wagadu-africa.org
+dig +short www.wagadu-africa.org
 dig +short cms.wagadu-africa.org
 dig +short intranet.wagadu-africa.org
-# Les trois doivent renvoyer l'IP du VPS.
+# Tous doivent renvoyer l'IP du VPS.
 ```
 
 La propagation peut prendre de quelques minutes à quelques heures selon le
@@ -191,11 +195,12 @@ docker compose restart site
 
 ```bash
 curl -sI https://wagadu-africa.org | head -1
+curl -sI https://www.wagadu-africa.org | grep -iE '^(HTTP|location)'   # 301 → https://wagadu-africa.org/
 curl -sI https://cms.wagadu-africa.org/admin | head -1
 curl -sI https://intranet.wagadu-africa.org | head -1
 ```
 
-Les trois doivent répondre `200`/`30x` avec un certificat valide (pas
+Tous doivent répondre `200`/`30x` avec un certificat valide (pas
 d'avertissement navigateur).
 
 ## Opérations courantes
