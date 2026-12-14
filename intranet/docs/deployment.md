@@ -13,7 +13,9 @@ fichiers utilisateurs sur **Cloudflare R2**. Aucun certificat à gérer à la ma
 `caddy` (reverse-proxy + TLS), `backend` (gunicorn), `frontend` (Next standalone),
 `postgres`, `redis`, `celery-worker`, `celery-beat`. Profil optionnel `chat`
 (`mongodb` + `rocketchat`). `docker-compose.override.yml` (chargé automatiquement)
-bascule le tout en mode développement local.
+bascule le tout en mode développement local — **ne doit jamais être chargé sur le
+VPS** (DEBUG, ports 3000/8000 publics) : y définir `COMPOSE_FILE=docker-compose.yml`
+dans `infra/.env` (voir `docs/deploiement-vps.md`).
 
 - `caddy` lit `infra/caddy/Caddyfile` (prod, domaine `{$SITE_DOMAIN}`) ou
   `Caddyfile.dev` (HTTP local via l'override).

@@ -6,6 +6,15 @@ Déploiement de la stack complète — site public, CMS Directus, Hub/intranet
 automatique Let's Encrypt). Toutes les commandes `docker compose` ci-dessous
 s'exécutent depuis `intranet/infra/` sur le VPS.
 
+> **Attention — ne jamais charger `docker-compose.override.yml` sur le VPS.**
+> Ce fichier est la surcharge de *développement local* : `docker compose` le
+> charge automatiquement quand on ne précise pas `-f`. Sur un serveur il met
+> Django en `DEBUG=True` (`runserver`), Next.js en `next dev`, publie les ports
+> 3000 et 8000 sur Internet (en contournant Caddy/HTTPS) et remplace le
+> Caddyfile de production. L'étape 4 ajoute `COMPOSE_FILE=docker-compose.yml`
+> au `.env` du VPS pour l'écarter définitivement ; en cas de doute, vérifier :
+> `docker compose config | grep -c "Caddyfile.dev"` doit afficher `0`.
+
 ## 0. Prérequis
 
 - Un VPS Fedora (37+) avec un accès `root` ou `sudo`, IP publique fixe.
@@ -128,9 +137,17 @@ nano .env   # ou vim
 - `DIRECTUS_KEY`, `DIRECTUS_SECRET` — deux `openssl rand -hex 32` distincts.
 - `DIRECTUS_ADMIN_EMAIL`, `DIRECTUS_ADMIN_PASSWORD` — compte admin CMS.
 - `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, `CORS_ALLOWED_ORIGINS` — vérifier qu'ils pointent vers `intranet.wagadu-africa.org`.
+- `COMPOSE_FILE=docker-compose.yml` — **obligatoire sur le VPS** : écarte
+  `docker-compose.override.yml` (mode développement, voir l'avertissement en
+  haut de ce document). À ajouter à la main, la ligne est volontairement
+  absente de `.env.example` pour ne pas casser le développement local.
 - Stockage R2 (section MINIO_*) pour les fichiers du Hub, ou laisser
   `MINIO_ACCESS_KEY` vide pour un stockage disque local (suffisant pour
   démarrer).
+- E-mail : tant que `EMAIL_HOST` est vide, mettre
+  `DJANGO_EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend` (les
+  e-mails sont seulement écrits dans les logs). Avec `smtp.EmailBackend` et un
+  `EMAIL_HOST` vide, chaque envoi échoue.
 
 `DIRECTUS_CONTACT_FORM_TOKEN` / `DIRECTUS_NEWSLETTER_TOKEN` restent vides
 pour l'instant — ils se génèrent à l'étape 6.
@@ -233,9 +250,9 @@ et les publie dans `ghcr.io/hull-bit/wagadu-africa-hub-{backend,frontend}`. Sur 
 ```bash
 cd /opt/wagadu/wagadu-africa && git pull
 cd intranet/infra
-docker compose pull backend frontend
-docker compose up -d --no-deps backend frontend celery-worker celery-beat
-docker compose ps
+docker compose -f docker-compose.yml pull backend frontend
+docker compose -f docker-compose.yml up -d --no-deps backend frontend celery-worker celery-beat
+docker compose -f docker-compose.yml ps
 ```
 
 `--no-deps` + noms explicites : le site, Directus, la base et Caddy ne sont pas redémarrés.
@@ -257,8 +274,8 @@ le réseau est absent ou plus lent que 4 s) : une nouvelle version s'affiche dè
 chargement. Pour forcer le vidage des anciens caches des navigateurs, changer la constante `CACHE`.
 
 Retour arrière : chaque image est aussi étiquetée avec le SHA du commit. Pour revenir à une
-version précédente : `IMAGE_TAG=<sha-du-commit> docker compose pull backend frontend` puis
-`IMAGE_TAG=<sha-du-commit> docker compose up -d --no-deps backend frontend celery-worker celery-beat`.
+version précédente : `IMAGE_TAG=<sha-du-commit> docker compose -f docker-compose.yml pull backend frontend` puis
+`IMAGE_TAG=<sha-du-commit> docker compose -f docker-compose.yml up -d --no-deps backend frontend celery-worker celery-beat`.
 
 ## ⚠️ Après CHAQUE reconstruction de `site` : revalider le contenu
 

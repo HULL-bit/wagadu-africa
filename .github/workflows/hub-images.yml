@@ -95,7 +95,7 @@ jobs:
             cd ${{ secrets.DEPLOY_PATH }}
             git pull --ff-only
             cd intranet/infra
-            docker compose pull backend frontend
+            docker compose -f docker-compose.yml pull backend frontend
             # Seuls le Hub et ses workers sont redémarrés (site, Directus, base : intacts).
-            docker compose up -d --no-deps backend frontend celery-worker celery-beat
-            docker compose ps
+            docker compose -f docker-compose.yml up -d --no-deps backend frontend celery-worker celery-beat
+            docker compose -f docker-compose.yml ps
