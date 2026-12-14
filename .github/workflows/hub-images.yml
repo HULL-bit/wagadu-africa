@@ -4,11 +4,12 @@ name: Hub images (GHCR)
 # serveurs de GitHub — le VPS, trop juste en RAM, n'a plus à les construire :
 # il se contente de `docker compose pull`.
 #
-#   ghcr.io/<owner>/wagadu-hub-backend:latest   (+ :<sha>)
-#   ghcr.io/<owner>/wagadu-hub-frontend:latest  (+ :<sha>)
+#   ghcr.io/<owner>/wagadu-africa-hub-backend:latest   (+ :<sha>)
+#   ghcr.io/<owner>/wagadu-africa-hub-frontend:latest  (+ :<sha>)
 #
-# Le VPS tire ces images sans identifiants UNIQUEMENT si les paquets sont publics
-# (GitHub → profil → Packages → <paquet> → Package settings → Change visibility).
+# Noms volontairement distincts des anciens paquets « wagadu-hub-* » (créés par un autre
+# dépôt, sur lesquels ce dépôt n'a pas le droit d'écrire). Publiés depuis un dépôt public,
+# ils sont publics : le VPS les tire sans identifiants.
 #
 # Déploiement automatique (job `deploy`) : désactivé tant que la variable de dépôt
 # DEPLOY_ENABLED n'est pas « true » et que les secrets SERVER_HOST, SERVER_USER,
@@ -52,7 +53,7 @@ jobs:
 
       - name: Nom d'image (propriétaire en minuscules)
         id: vars
-        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/wagadu-hub-${{ matrix.name }}" >> "$GITHUB_OUTPUT"
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/wagadu-africa-hub-${{ matrix.name }}" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v3
 

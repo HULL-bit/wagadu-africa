@@ -30,7 +30,7 @@ services:
       - umami
 
   backend:
-    image: ${REGISTRY:-ghcr.io/hull-bit}/wagadu-hub-backend:${IMAGE_TAG:-latest}
+    image: ${REGISTRY:-ghcr.io/hull-bit}/wagadu-africa-hub-backend:${IMAGE_TAG:-latest}
     build: ../backend
     restart: unless-stopped
     env_file: .env
@@ -55,7 +55,7 @@ services:
         condition: service_started
 
   frontend:
-    image: ${REGISTRY:-ghcr.io/hull-bit}/wagadu-hub-frontend:${IMAGE_TAG:-latest}
+    image: ${REGISTRY:-ghcr.io/hull-bit}/wagadu-africa-hub-frontend:${IMAGE_TAG:-latest}
     build:
       context: ../frontend
       args:
@@ -92,7 +92,7 @@ services:
     # génération de PDF, purge du journal d'audit.
 
   celery-worker:
-    image: ${REGISTRY:-ghcr.io/hull-bit}/wagadu-hub-backend:${IMAGE_TAG:-latest}
+    image: ${REGISTRY:-ghcr.io/hull-bit}/wagadu-africa-hub-backend:${IMAGE_TAG:-latest}
     build: ../backend
     restart: unless-stopped
     env_file: .env
@@ -107,7 +107,7 @@ services:
         condition: service_started
 
   celery-beat:
-    image: ${REGISTRY:-ghcr.io/hull-bit}/wagadu-hub-backend:${IMAGE_TAG:-latest}
+    image: ${REGISTRY:-ghcr.io/hull-bit}/wagadu-africa-hub-backend:${IMAGE_TAG:-latest}
     build: ../backend
     restart: unless-stopped
     env_file: .env
