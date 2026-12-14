@@ -70,10 +70,10 @@ class MeetingSerializer(serializers.ModelSerializer):
             "id", "title", "description", "organizer", "organizer_name",
             "start", "end", "room_slug", "access", "lobby", "recurrence_rule",
             "agenda", "minutes", "minutes_document", "minutes_document_detail",
-            "recording_document", "status", "status_display", "join_url",
+            "recording_document", "status", "status_display", "join_url", "teams_join_url",
             "meeting_participants", "polls", "participant_ids", "created_at",
         ]
-        read_only_fields = ["organizer", "room_slug", "status", "created_at"]
+        read_only_fields = ["organizer", "room_slug", "status", "teams_join_url", "created_at"]
 
     def get_minutes_document_detail(self, obj) -> dict | None:
         doc = obj.minutes_document

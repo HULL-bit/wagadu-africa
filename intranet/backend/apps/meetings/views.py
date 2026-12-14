@@ -71,6 +71,11 @@ class MeetingViewSet(viewsets.ModelViewSet):
             raise PermissionDenied("Seul l'organisateur peut annuler la réunion.")
         instance.status = MeetingStatus.CANCELLED
         instance.save(update_fields=["status"])
+        if instance.teams_event_id:
+            # Annule aussi l'évènement Outlook/Teams (sans bloquer l'annulation si Microsoft échoue).
+            from apps.microsoft.services import cancel_teams_for_meeting
+
+            cancel_teams_for_meeting(instance, quiet=True)
         record(action=AuditAction.UPDATE, module="meetings", actor=self.request.user,
                target=instance, message="Réunion annulée")
 
@@ -83,6 +88,20 @@ class MeetingViewSet(viewsets.ModelViewSet):
                          add=request.data.get("add", []), remove=request.data.get("remove", []))
         return Response(MeetingSerializer(self.get_queryset().get(pk=meeting.pk),
                                           context={"request": request}).data)
+
+    @action(detail=True, methods=["post", "delete"], url_path="teams")
+    def teams(self, request, pk=None):
+        """POST : ajoute un lien Teams (évènement Outlook de l'organisateur). DELETE : le retire."""
+        from apps.microsoft import services as microsoft
+
+        meeting = self.get_object()
+        if meeting.organizer_id != request.user.id:
+            raise PermissionDenied("Seul l'organisateur gère la réunion Teams (son compte Outlook est utilisé).")
+        if request.method == "POST":
+            microsoft.create_teams_for_meeting(meeting, request.user)
+        else:
+            microsoft.cancel_teams_for_meeting(meeting, request.user)
+        return Response(MeetingSerializer(meeting, context={"request": request}).data)
 
     @action(detail=True, methods=["post"])
     def respond(self, request, pk=None):
@@ -108,6 +127,7 @@ class MeetingViewSet(viewsets.ModelViewSet):
             "room": meeting.room_slug,
             "jwt": build_token(meeting, request.user, moderator=moderator),
             "moderator": moderator,
+            "teams_join_url": meeting.teams_join_url,
             "lobby": meeting.lobby,
             "configured": is_configured(),
         })

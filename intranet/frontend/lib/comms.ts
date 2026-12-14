@@ -68,6 +68,7 @@ export interface Meeting {
   status: string;
   status_display: string;
   join_url: string;
+  teams_join_url: string;
   meeting_participants: MeetingParticipant[];
   polls: MeetingPoll[];
 }

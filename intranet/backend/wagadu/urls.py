@@ -22,6 +22,7 @@ api_v1 = [
     path("", include("apps.agenda.urls")),
     path("", include("apps.meetings.urls")),
     path("", include("apps.integrations.urls")),
+    path("", include("apps.microsoft.urls")),
     path("", include("apps.messaging.urls")),
     path("", include("apps.projects.urls")),
     path("", include("apps.availability.urls")),

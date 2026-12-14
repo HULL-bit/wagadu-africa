@@ -95,6 +95,9 @@ Messagerie temps réel : la **messagerie native** fonctionne sans configuration.
 Pour Rocket.Chat en plus : renseigner `ROCKETCHAT_URL` puis
 `docker compose -f infra/docker-compose.yml --profile chat up -d`.
 
+Outlook + Teams : renseigner `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MS_TENANT_ID` et `MS_REDIRECT_URI`
+(procédure Entra ID dans [microsoft365.md](microsoft365.md)) puis `docker compose up -d backend`.
+
 ## 3. Déploiement continu (GitHub Actions)
 
 `.github/workflows/deploy.yml` : à chaque push sur `main`,

@@ -53,6 +53,7 @@
 | `documents` | Bibliothèque + diffusion ciblée avec suivi de lecture, versions, visibilité, liens de partage externes, corbeille, signature simple, extraction PDF |
 | `agenda` | `CalendarEvent` + feed unifié (tâches / réunions / congés virtuels), invitations, rappels, vue d'équipe, iCal |
 | `meetings` | Réunions Jitsi : lien + JWT, participants, ordre du jour, compte-rendu, sondages |
+| `microsoft` | Microsoft 365 : `MicrosoftAccount` (jetons chiffrés), OAuth2 délégué, client Graph — courrier Outlook, agenda, réunions Teams (liées à `meetings`) — config-gated |
 | `integrations` | Client Rocket.Chat, `ChatAccount`/`ChatChannel`, SSO par jeton personnel, provisionnement — config-gated |
 | `demands` | Demandes transverses (`RequestType` à formulaire configurable, `Request`), s'appuie sur `validation` |
 | `engagement` | Fil d'annonces internes, sondages / votes org-wide |

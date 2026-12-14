@@ -64,6 +64,7 @@ LOCAL_APPS = [
     "apps.agenda",
     "apps.meetings",
     "apps.integrations",
+    "apps.microsoft",
     "apps.messaging",
     "apps.projects",
     "apps.availability",
@@ -347,6 +348,15 @@ WAGADU = {
         "DOMAIN": env("JITSI_DOMAIN", ""),
         "APP_ID": env("JITSI_APP_ID", ""),
         "APP_SECRET": env("JITSI_APP_SECRET", ""),
+    },
+    # Microsoft 365 (Outlook + Teams) via Microsoft Graph — vide = désactivé.
+    "MICROSOFT": {
+        "CLIENT_ID": env("MS_CLIENT_ID", ""),
+        "CLIENT_SECRET": env("MS_CLIENT_SECRET", ""),
+        # GUID du tenant de l'organisation (restreint la connexion à vos comptes pro).
+        "TENANT_ID": env("MS_TENANT_ID", "") or "organizations",
+        # https://<intranet>/api/v1/microsoft/callback/ — identique à l'app Entra ID.
+        "REDIRECT_URI": env("MS_REDIRECT_URI", ""),
     },
 }
 

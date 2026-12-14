@@ -22,6 +22,7 @@ if "pytest" in sys.modules or os.environ.get("PYTEST_VERSION"):
         **WAGADU,
         "ROCKETCHAT": {"URL": "", "API_URL": "", "ADMIN_USER": "", "ADMIN_PASSWORD": ""},
         "JITSI": {"URL": "", "DOMAIN": "", "APP_ID": "", "APP_SECRET": ""},
+        "MICROSOFT": {"CLIENT_ID": "", "CLIENT_SECRET": "", "TENANT_ID": "", "REDIRECT_URI": ""},
     }
 
 # Base SQLite par défaut en dev/test pour éviter d'exiger PostgreSQL en local.

@@ -34,8 +34,10 @@ const GROUPS: Group[] = [
     items: [
       { href: "/tasks/board", label: "Suivi des tâches", perm: "tasks.assign", icon: "kanban" },
       { href: "/mail", label: "Courrier", perm: "mail.view", icon: "mail" },
+      { href: "/outlook", label: "Mails Outlook", icon: "mail" },
       { href: "/documents", label: "Documents", perm: "documents.view", icon: "folder" },
       { href: "/meetings", label: "Réunions", icon: "video" },
+      { href: "/teams", label: "Réunions Teams", icon: "video" },
       { href: "/messagerie", label: "Messagerie", icon: "chat" },
     ],
   },

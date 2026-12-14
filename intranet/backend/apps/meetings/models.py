@@ -52,6 +52,10 @@ class Meeting(models.Model):
         "documents.Document", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
 
+    # Lien Teams (évènement Outlook de l'organisateur, via Microsoft Graph) — optionnel.
+    teams_join_url = models.URLField(max_length=1000, blank=True)
+    teams_event_id = models.CharField(max_length=512, blank=True)
+
     status = models.CharField(max_length=16, choices=MeetingStatus.choices, default=MeetingStatus.SCHEDULED)
     reminder_sent_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

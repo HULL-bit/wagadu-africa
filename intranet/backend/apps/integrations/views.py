@@ -17,10 +17,12 @@ class ChatStatusView(APIView):
     def get(self, request):
         from apps.meetings.jitsi import has_jwt
         from apps.meetings.jitsi import is_configured as jitsi_ok
+        from apps.microsoft.graph import is_configured as microsoft_ok
 
         return Response({
             "rocketchat": {"configured": is_configured()},
             "jitsi": {"configured": jitsi_ok(), "jwt": has_jwt()},
+            "microsoft": {"configured": microsoft_ok()},
         })
 
 

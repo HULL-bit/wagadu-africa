@@ -51,5 +51,6 @@ selon la *Definition of Done* avant de passer à la suivante.
 | Export PDF | XLSX partout + PDF pour courrier / demandes / journal d'audit (reportlab) | 2026-08-30 |
 | Extraction texte PDF | `pypdf`, extraction asynchrone à l'upload | 2026-08-30 |
 | Compléments §2.11 reportés post-v1 | Inventaire, projets terrain, formation, i18n complète, invités externes, API OAuth | 2026-08-30 |
+| Outlook & Teams | Intégration **native** via Microsoft Graph (OAuth2 délégué, un compte par utilisateur) — pas d'iframe, Microsoft l'interdit. Config-gated. Détail : [microsoft365.md](microsoft365.md) | 2026-12-14 |
 | 2FA | Socle prêt (TOTP activable), enforcement par rôle repoussé en phase 6 | 2026-08-29 |
 | Authentification API | JWT (SimpleJWT) access court + refresh avec blacklist | 2026-08-29 |

@@ -2,7 +2,7 @@
 
 import { use, useRef, useState } from "react";
 import Link from "next/link";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { useAuth } from "@/lib/auth";
 import { Meeting } from "@/lib/comms";
@@ -28,6 +28,26 @@ export default function MeetingDetailPage({ params }: { params: Promise<{ id: st
   const [crBusy, setCrBusy] = useState(false);
   const [crErr, setCrErr] = useState<string | null>(null);
   const [copied, setCopied] = useState<"" | "link" | "invite">("");
+  const [teamsBusy, setTeamsBusy] = useState(false);
+  const [teamsErr, setTeamsErr] = useState<{ text: string; reconnect: boolean } | null>(null);
+
+  async function teams(method: "POST" | "DELETE") {
+    if (method === "DELETE" && !window.confirm("Retirer le lien Teams ? L'évènement Outlook sera annulé et les invités prévenus.")) return;
+    setTeamsBusy(true);
+    setTeamsErr(null);
+    try {
+      await api(`/meetings/${id}/teams/`, { method, body: method === "POST" ? {} : undefined });
+      reload();
+    } catch (e) {
+      const code = e instanceof ApiError ? (e.data as { code?: string } | null)?.code : undefined;
+      setTeamsErr({
+        text: e instanceof Error ? e.message : "Opération impossible",
+        reconnect: code === "not_connected" || code === "reconnect",
+      });
+    } finally {
+      setTeamsBusy(false);
+    }
+  }
 
   async function copy(text: string, which: "link" | "invite") {
     try {
@@ -119,6 +139,41 @@ export default function MeetingDetailPage({ params }: { params: Promise<{ id: st
           </div>
         )}
       </div>
+
+      {/* Microsoft Teams (évènement Outlook de l'organisateur) */}
+      {(m.teams_join_url || (isOrganizer && m.status !== "cancelled" && m.status !== "ended")) && (
+        <div className="card space-y-2">
+          <p className="label mb-0">Microsoft Teams</p>
+          {m.teams_join_url ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <a className="btn-primary text-sm" href={m.teams_join_url} target="_blank" rel="noopener noreferrer">
+                <Icon name="video" className="w-4 h-4" /> Rejoindre dans Teams
+              </a>
+              {isOrganizer && (
+                <button className="btn-ghost text-sm" onClick={() => teams("DELETE")} disabled={teamsBusy}>
+                  Retirer le lien Teams
+                </button>
+              )}
+            </div>
+          ) : (
+            <>
+              <p className="text-sm opacity-70">
+                Ajoutez un lien Teams : un évènement est créé dans votre agenda Outlook et les
+                participants reçoivent l&apos;invitation par e-mail.
+              </p>
+              <button className="btn-ghost text-sm" onClick={() => teams("POST")} disabled={teamsBusy}>
+                <Icon name="video" className="w-4 h-4" /> {teamsBusy ? "Création…" : "Ajouter un lien Teams"}
+              </button>
+            </>
+          )}
+          {teamsErr && (
+            <p role="alert" className="text-sm text-wagadu-terracotta">
+              {teamsErr.text}{" "}
+              {teamsErr.reconnect && <Link href="/teams" className="underline">Connecter mon compte Microsoft</Link>}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Invitation externe */}
       <div className="card space-y-2">
