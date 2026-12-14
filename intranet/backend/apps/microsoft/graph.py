@@ -10,7 +10,7 @@ Aucun jeton n'est journalisé ni renvoyé au navigateur.
 from __future__ import annotations
 
 from datetime import timedelta
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import requests
 from django.conf import settings
@@ -20,6 +20,7 @@ from rest_framework.exceptions import APIException
 from .crypto import decrypt, encrypt
 
 TIMEOUT = 20
+UPLOAD_TIMEOUT = 90
 GRAPH_URL = "https://graph.microsoft.com/v1.0"
 LOGIN_URL = "https://login.microsoftonline.com"
 
@@ -193,6 +194,30 @@ def _graph_error(resp) -> MicrosoftError:
     if message and resp.status_code in (400, 502, 503, 504):
         detail = f"{detail} : {message}"
     return MicrosoftError(detail, status=status, code=code)
+
+
+# L'URL de session d'envoi est fournie par Microsoft (pré-authentifiée) : on refuse
+# toute autre destination avant d'y envoyer des données.
+_UPLOAD_HOSTS = ("office.com", "office365.com", "microsoft.com", "office.net", "outlook.com")
+
+
+def upload_chunk(url: str, data: bytes, *, start: int, total: int) -> None:
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
+    if parts.scheme != "https" or not any(host == h or host.endswith("." + h) for h in _UPLOAD_HOSTS):
+        raise MicrosoftError("Adresse d'envoi de pièce jointe inattendue.", status=502,
+                             code="bad_upload_url")
+    try:
+        resp = requests.put(
+            url, data=data, timeout=UPLOAD_TIMEOUT,
+            headers={"Content-Type": "application/octet-stream",
+                     "Content-Length": str(len(data)),
+                     "Content-Range": f"bytes {start}-{start + len(data) - 1}/{total}"},
+        )
+    except requests.RequestException as exc:
+        raise MicrosoftError("Microsoft injoignable. Réessayez dans un instant.") from exc
+    if resp.status_code not in (200, 201, 202):
+        raise _graph_error(resp)
 
 
 class GraphClient:

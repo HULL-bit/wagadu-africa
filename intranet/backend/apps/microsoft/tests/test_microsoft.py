@@ -6,6 +6,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 import requests
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -63,6 +64,9 @@ class FakeMicrosoft:
 
     def request(self, method, url, **kw):
         return self._call(method, url, **kw)
+
+    def put(self, url, **kw):
+        return self._call("PUT", url, **kw)
 
     def graph_calls(self):
         return [c for c in self.calls if "graph.microsoft.com" in c["url"]]
@@ -375,6 +379,141 @@ def test_download_attachment_refuses_unsupported_or_huge(auth, employee, connect
     fake.on("GET", "/attachments/a1", json=meta)
     assert auth(employee).get(f"{API}/mail/messages/m1/attachments/a1/").status_code == status
     assert len(fake.graph_calls()) == 1  # le contenu n'est jamais téléchargé
+
+
+# --- Pièces jointes à l'envoi --------------------------------------------
+UPLOAD_URL = "https://outlook.office.com/api/gv1.0/AttachmentSessions('abc')?authtoken=x"
+
+
+def _file(name="lettre.pdf", size=100, ctype="application/pdf"):
+    return SimpleUploadedFile(name, b"x" * size, content_type=ctype)
+
+
+def _post_mail(client, files, **extra):
+    return client.post(f"{API}/mail/send/", {
+        "to": ["a@ong.org"], "subject": "Courrier", "body": "Ci-joint", "attachments": files,
+        **extra}, format="multipart")
+
+
+def _calls(fake, method=None, part=""):
+    return [c for c in fake.graph_calls()
+            if (method is None or c["method"] == method) and part in c["url"]]
+
+
+def test_send_with_small_attachment_uses_draft_flow(auth, employee, connected, fake):
+    fake.on("POST", "/me/messages/d1/attachments", status=201, json={"id": "att"})
+    fake.on("POST", "/me/messages/d1/send", status=202)
+    fake.on("POST", "/me/messages", status=201, json={"id": "d1"})
+    resp = _post_mail(auth(employee), [_file("lettre é.pdf", 500)])
+    assert resp.status_code == 204, resp.data
+
+    urls = [c["url"].replace("https://graph.microsoft.com/v1.0", "") for c in fake.graph_calls()]
+    assert urls == ["/me/messages", "/me/messages/d1/attachments", "/me/messages/d1/send"]
+    assert not _calls(fake, part="/sendMail")  # le brouillon est envoyé, pas sendMail
+    att = fake.graph_calls()[1]["json"]
+    assert att["@odata.type"] == "#microsoft.graph.fileAttachment"
+    assert att["name"] == "lettre é.pdf" and att["contentType"] == "application/pdf"
+    import base64
+    assert base64.b64decode(att["contentBytes"]) == b"x" * 500
+    draft = fake.graph_calls()[0]["json"]
+    assert draft["toRecipients"] == [{"emailAddress": {"address": "a@ong.org"}}]
+    entry = AuditLogEntry.objects.filter(module="microsoft", action="send").get()
+    assert "1 pièce(s) jointe(s)" in entry.message and "lettre" not in entry.message
+
+
+def test_send_without_attachment_still_uses_sendmail(auth, employee, connected, fake):
+    fake.on("POST", "/me/sendMail", status=202)
+    resp = _post_mail(auth(employee), [])
+    assert resp.status_code == 204
+    assert [c["url"].rsplit("/", 1)[-1] for c in fake.graph_calls()] == ["sendMail"]
+
+
+def test_large_attachment_uses_upload_session_in_chunks(auth, employee, connected, fake):
+    from apps.microsoft.services import CHUNK_BYTES, INLINE_LIMIT
+
+    size = INLINE_LIMIT + 1000  # trop gros pour l'envoi direct, et > 1 morceau
+    assert size > CHUNK_BYTES
+    fake.on("POST", "/createUploadSession", json={"uploadUrl": UPLOAD_URL})
+    fake.on("POST", "/me/messages/d1/send", status=202)
+    fake.on("POST", "/me/messages", status=201, json={"id": "d1"})
+    fake.on("PUT", "outlook.office.com", status=200, json={})
+    resp = _post_mail(auth(employee), [_file("scan.pdf", size)])
+    assert resp.status_code == 204, resp.data
+
+    session = _calls(fake, part="createUploadSession")[0]["json"]["AttachmentItem"]
+    assert session == {"attachmentType": "file", "name": "scan.pdf", "size": size,
+                       "contentType": "application/pdf"}
+    puts = [c for c in fake.calls if c["method"] == "PUT"]
+    assert [c["headers"]["Content-Range"] for c in puts] == [
+        f"bytes 0-{CHUNK_BYTES - 1}/{size}", f"bytes {CHUNK_BYTES}-{size - 1}/{size}"]
+    assert all("Authorization" not in c["headers"] for c in puts)  # URL pré-authentifiée
+    assert sum(len(c["data"]) for c in puts) == size
+    assert not _calls(fake, part="/attachments") or all(
+        "createUploadSession" in c["url"] for c in _calls(fake, part="/attachments"))
+
+
+def test_upload_url_must_belong_to_microsoft(auth, employee, connected, fake):
+    from apps.microsoft.services import INLINE_LIMIT
+
+    fake.on("POST", "/createUploadSession", json={"uploadUrl": "https://evil.example.org/x"})
+    fake.on("DELETE", "/me/messages/d1", status=204)
+    fake.on("POST", "/me/messages", status=201, json={"id": "d1"})
+    resp = _post_mail(auth(employee), [_file("gros.pdf", INLINE_LIMIT + 10)])
+    assert resp.status_code == 502 and resp.data["code"] == "bad_upload_url"
+    assert not [c for c in fake.calls if c["method"] == "PUT"]  # aucune donnée envoyée
+
+
+def test_failed_send_deletes_the_orphan_draft(auth, employee, connected, fake):
+    fake.on("POST", "/me/messages/d1/attachments", status=500, json={"error": {"code": "boom"}})
+    fake.on("DELETE", "/me/messages/d1", status=204)
+    fake.on("POST", "/me/messages", status=201, json={"id": "d1"})
+    resp = _post_mail(auth(employee), [_file()])
+    assert resp.status_code == 502
+    assert [c["method"] for c in fake.graph_calls()][-1] == "DELETE"
+    assert not _calls(fake, part="/send")  # jamais envoyé à moitié
+
+
+@pytest.mark.parametrize("files,status,code", [
+    ([_file(f"f{i}.txt", 10) for i in range(11)], 400, "too_many_files"),
+    ([SimpleUploadedFile("vide.txt", b"")], 400, "empty_file"),
+    ([_file("énorme.bin", 21 * 1024 * 1024)], 413, "file_too_large"),
+    ([_file(f"g{i}.bin", 9 * 1024 * 1024) for i in range(3)], 413, "total_too_large"),
+])
+def test_attachment_limits(auth, employee, connected, fake, files, status, code):
+    resp = _post_mail(auth(employee), files)
+    assert resp.status_code == status and resp.data["code"] == code
+    assert fake.graph_calls() == []  # rien n'est envoyé à Microsoft
+
+
+def test_attachment_filename_and_type_are_sanitized(auth, employee, connected, fake):
+    fake.on("POST", "/me/messages/d1/attachments", status=201, json={})
+    fake.on("POST", "/me/messages/d1/send", status=202)
+    fake.on("POST", "/me/messages", status=201, json={"id": "d1"})
+    bad = SimpleUploadedFile("../../etc/passwd.txt", b"abc", content_type="pas-un-type-mime")
+    assert _post_mail(auth(employee), [bad]).status_code == 204
+    att = _calls(fake, part="/attachments")[0]["json"]
+    assert att["name"] == "passwd.txt" and att["contentType"] == "application/octet-stream"
+
+
+def test_reply_with_attachment_creates_a_reply_draft(auth, employee, connected, fake):
+    fake.on("POST", "/me/messages/m9/createReplyAll", status=201, json={"id": "r1"})
+    fake.on("POST", "/me/messages/r1/attachments", status=201, json={})
+    fake.on("POST", "/me/messages/r1/send", status=202)
+    resp = auth(employee).post(f"{API}/mail/messages/m9/reply/", {
+        "body": "Voir PJ", "reply_all": "true", "attachments": [_file()]}, format="multipart")
+    assert resp.status_code == 204, resp.data
+    calls = fake.graph_calls()
+    assert calls[0]["url"].endswith("/me/messages/m9/createReplyAll")
+    assert calls[0]["json"] == {"comment": "Voir PJ"}
+    assert calls[-1]["url"].endswith("/me/messages/r1/send")
+
+
+def test_reply_without_attachment_is_unchanged(auth, employee, connected, fake):
+    fake.on("POST", "/replyAll", status=202)
+    resp = auth(employee).post(f"{API}/mail/messages/m9/reply/", {
+        "body": "ok", "reply_all": True}, format="json")
+    assert resp.status_code == 204
+    assert fake.graph_calls()[0]["url"].endswith("/me/messages/m9/replyAll")
 
 
 # --- Erreurs Graph --------------------------------------------------------

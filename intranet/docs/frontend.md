@@ -80,6 +80,7 @@ toujours vérifiée par l'API.**
 ## PWA / connexion faible
 
 - `public/manifest.webmanifest` : installation sans store.
-- `public/sw.js` : app shell en cache (`cache-first` pour la navigation,
-  `network-first` pour `/api/`). Enregistré uniquement en production.
+- `public/sw.js` : `cache-first` uniquement pour les fichiers immuables (`/_next/static/`, icônes,
+  manifeste) ; pages et `/api/` en `network-first` (repli sur le cache après 4 s ou hors ligne), pour
+  qu'une mise à jour s'affiche dès le premier chargement. Enregistré uniquement en production.
 - Interfaces mobile-first (grilles qui s'empilent, tables scrollables).

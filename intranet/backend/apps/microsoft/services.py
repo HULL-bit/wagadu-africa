@@ -5,6 +5,9 @@ Chaque fonction agit sur la boîte/l'agenda de l'utilisateur passé en paramètr
 """
 from __future__ import annotations
 
+import base64
+import mimetypes
+import os
 import re
 import secrets
 from datetime import UTC, datetime
@@ -28,6 +31,14 @@ PAGE_SIZE = 25
 MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
 
 _ID_RE = re.compile(r"^[A-Za-z0-9_\-=+]{1,512}$")
+_MIME_RE = re.compile(r"^[\w.+-]+/[\w.+-]+$")
+
+# Pièces jointes à l'envoi
+MAX_FILES = 10
+MAX_FILE_BYTES = 20 * 1024 * 1024
+MAX_TOTAL_BYTES = 25 * 1024 * 1024
+INLINE_LIMIT = 3_000_000  # en dessous : envoi direct ; au-dessus : session d'envoi par morceaux
+CHUNK_BYTES = 320 * 1024 * 8  # Graph exige des multiples de 320 Kio
 
 MESSAGE_LIST_FIELDS = "id,subject,from,receivedDateTime,isRead,hasAttachments,bodyPreview"
 EVENT_FIELDS = ("id,subject,start,end,isAllDay,location,isOnlineMeeting,onlineMeeting,"
@@ -206,26 +217,102 @@ def _recipients(addresses: list[str]) -> list[dict]:
     return [{"emailAddress": {"address": a}} for a in addresses]
 
 
-def send_mail(user, *, to: list[str], cc: list[str], subject: str, body: str) -> None:
-    client_for(user).request("POST", "/me/sendMail", json={
-        "message": {
-            "subject": subject,
-            "body": {"contentType": "Text", "content": body},
-            "toRecipients": _recipients(to),
-            "ccRecipients": _recipients(cc),
-        },
-        "saveToSentItems": True,
-    })
-    record(action=AuditAction.SEND, module="microsoft", actor=user,
-           message=f"E-mail envoyé via Outlook ({len(to) + len(cc)} destinataire(s))")
+def prepare_attachments(files) -> list[dict]:
+    """Valide et lit les fichiers téléversés (nombre, taille, nom, type MIME)."""
+    files = list(files or [])
+    if len(files) > MAX_FILES:
+        raise MicrosoftError(f"{MAX_FILES} pièces jointes maximum.", status=400,
+                             code="too_many_files")
+    prepared, total = [], 0
+    for f in files:
+        name = os.path.basename((f.name or "").replace("\\", "/"))[:255] or "piece-jointe"
+        if not f.size:
+            raise MicrosoftError(f"La pièce jointe « {name} » est vide.", status=400,
+                                 code="empty_file")
+        if f.size > MAX_FILE_BYTES:
+            raise MicrosoftError(f"« {name} » dépasse {MAX_FILE_BYTES // 1024 // 1024} Mo.",
+                                 status=413, code="file_too_large")
+        total += f.size
+        if total > MAX_TOTAL_BYTES:
+            raise MicrosoftError(
+                f"Pièces jointes trop volumineuses (total {MAX_TOTAL_BYTES // 1024 // 1024} Mo "
+                "maximum).", status=413, code="total_too_large")
+        ctype = getattr(f, "content_type", "") or mimetypes.guess_type(name)[0] or ""
+        prepared.append({
+            "name": name,
+            "content_type": ctype if _MIME_RE.match(ctype) else "application/octet-stream",
+            "data": f.read(),
+        })
+    return prepared
 
 
-def reply_mail(user, message_id: str, *, body: str, reply_all: bool) -> None:
-    action = "replyAll" if reply_all else "reply"
-    client_for(user).request("POST", f"/me/messages/{_safe_id(message_id)}/{action}",
-                             json={"comment": body})
+def _attach_all(client: GraphClient, draft_id: str, attachments: list[dict]) -> None:
+    mid = _safe_id(draft_id)
+    for a in attachments:
+        size = len(a["data"])
+        if size < INLINE_LIMIT:
+            client.request("POST", f"/me/messages/{mid}/attachments", json={
+                "@odata.type": "#microsoft.graph.fileAttachment",
+                "name": a["name"], "contentType": a["content_type"],
+                "contentBytes": base64.b64encode(a["data"]).decode(),
+            })
+            continue
+        session = client.request(
+            "POST", f"/me/messages/{mid}/attachments/createUploadSession",
+            json={"AttachmentItem": {"attachmentType": "file", "name": a["name"],
+                                     "size": size, "contentType": a["content_type"]}})
+        for start in range(0, size, CHUNK_BYTES):
+            graph.upload_chunk(session["uploadUrl"], a["data"][start:start + CHUNK_BYTES],
+                               start=start, total=size)
+
+
+def _send_draft(client: GraphClient, draft: dict, attachments: list[dict]) -> None:
+    """Ajoute les pièces jointes au brouillon puis l'envoie ; supprime le brouillon en cas d'échec."""
+    mid = _safe_id(draft["id"])
+    try:
+        _attach_all(client, draft["id"], attachments)
+        client.request("POST", f"/me/messages/{mid}/send")
+    except Exception:
+        try:
+            client.request("DELETE", f"/me/messages/{mid}")  # ne pas laisser de brouillon orphelin
+        except MicrosoftError:
+            pass
+        raise
+
+
+def send_mail(user, *, to: list[str], cc: list[str], subject: str, body: str,
+              attachments: list[dict] | None = None) -> None:
+    client = client_for(user)
+    message = {
+        "subject": subject,
+        "body": {"contentType": "Text", "content": body},
+        "toRecipients": _recipients(to),
+        "ccRecipients": _recipients(cc),
+    }
+    if attachments:
+        _send_draft(client, client.request("POST", "/me/messages", json=message), attachments)
+    else:
+        client.request("POST", "/me/sendMail", json={"message": message, "saveToSentItems": True})
+    extra = f", {len(attachments)} pièce(s) jointe(s)" if attachments else ""
     record(action=AuditAction.SEND, module="microsoft", actor=user,
-           message="Réponse envoyée via Outlook")
+           message=f"E-mail envoyé via Outlook ({len(to) + len(cc)} destinataire(s){extra})")
+
+
+def reply_mail(user, message_id: str, *, body: str, reply_all: bool,
+               attachments: list[dict] | None = None) -> None:
+    client = client_for(user)
+    mid = _safe_id(message_id)
+    if attachments:
+        # createReply fabrique un brouillon (avec la citation Outlook) auquel on joint les fichiers.
+        draft = client.request("POST", f"/me/messages/{mid}/{'createReplyAll' if reply_all else 'createReply'}",
+                               json={"comment": body})
+        _send_draft(client, draft, attachments)
+    else:
+        client.request("POST", f"/me/messages/{mid}/{'replyAll' if reply_all else 'reply'}",
+                       json={"comment": body})
+    extra = f" avec {len(attachments)} pièce(s) jointe(s)" if attachments else ""
+    record(action=AuditAction.SEND, module="microsoft", actor=user,
+           message=f"Réponse envoyée via Outlook{extra}")
 
 
 def get_attachment(user, message_id: str, attachment_id: str) -> tuple[str, str, bytes]:

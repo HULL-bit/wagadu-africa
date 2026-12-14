@@ -149,7 +149,8 @@ class SendMailView(_Base):
     def post(self, request):
         ser = SendMailSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
-        services.send_mail(request.user, **ser.validated_data)
+        attachments = services.prepare_attachments(request.FILES.getlist("attachments"))
+        services.send_mail(request.user, **ser.validated_data, attachments=attachments)
         return Response(status=204)
 
 
@@ -159,8 +160,9 @@ class ReplyView(_Base):
     def post(self, request, message_id):
         ser = ReplySerializer(data=request.data)
         ser.is_valid(raise_exception=True)
+        attachments = services.prepare_attachments(request.FILES.getlist("attachments"))
         services.reply_mail(request.user, message_id, body=ser.validated_data["body"],
-                            reply_all=ser.validated_data["reply_all"])
+                            reply_all=ser.validated_data["reply_all"], attachments=attachments)
         return Response(status=204)
 
 

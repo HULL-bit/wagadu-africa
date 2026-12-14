@@ -3,9 +3,14 @@
 Chaque collaborateur connecte **son compte professionnel Microsoft 365** au Hub
 et retrouve, sans quitter l'intranet :
 
+Les deux intégrations sont **regroupées dans les menus existants**, sous forme d'onglets :
+menu **Courrier** → onglets *Registre du courrier* (courrier administratif) et *Boîte Outlook* ;
+menu **Réunions** → onglets *Réunions du Hub* et *Réunions Teams*. Un collaborateur sans la
+permission `mail.view` voit « Courrier » mener directement à sa boîte Outlook.
+
 | Page | Fonctions |
 |---|---|
-| `/outlook` — *Mails Outlook* | dossiers (réception, brouillons, envoyés, archives, indésirables, supprimés), recherche, lecture (HTML isolé), pièces jointes, nouveau message, répondre / répondre à tous, supprimer (→ éléments supprimés), ouvrir dans Outlook |
+| `/outlook` — *Boîte Outlook* | dossiers (réception, brouillons, envoyés, archives, indésirables, supprimés), recherche, lecture (HTML isolé), pièces jointes reçues, nouveau message **avec pièces jointes**, répondre / répondre à tous (avec pièces jointes), supprimer (→ éléments supprimés), ouvrir dans Outlook |
 | `/teams` — *Réunions Teams* | réunions des 14 prochains jours, **Rejoindre dans Teams**, créer une réunion Teams (invitations envoyées par Outlook), annuler |
 | `/meetings/[id]` — fiche d'une réunion du Hub | bouton **Ajouter un lien Teams** : crée l'évènement dans l'agenda Outlook de l'organisateur, invite les participants, affiche le lien aux invités. L'annulation de la réunion annule aussi l'évènement Outlook |
 
@@ -79,6 +84,7 @@ Navigateur ──JWT Hub──► Django /api/v1/microsoft/* ──jeton Microso
 `status/` · `connect/` · `callback/` · `disconnect/` ·
 `mail/folders/` · `mail/messages/?folder=&q=&skip=` · `mail/messages/{id}/` (GET, PATCH `is_read`, DELETE) ·
 `mail/messages/{id}/reply/` · `mail/messages/{id}/attachments/{aid}/` · `mail/send/` ·
+(`mail/send/` et `…/reply/` acceptent du JSON, ou du `multipart/form-data` avec des fichiers dans `attachments`) ·
 `calendar/?start=&end=` (GET, POST) · `calendar/{id}/` (DELETE) ·
 `meetings/{id}/teams/` (POST ajoute, DELETE retire — organisateur uniquement)
 
@@ -101,7 +107,10 @@ Erreurs : JSON `{"detail", "code"}` ; `409 not_connected` / `409 reconnect` (com
 
 ## Limites actuelles
 
-- Pas d'envoi de pièces jointes ni de transfert ; les images incluses dans le corps (`cid:`) ne s'affichent pas.
+- Pièces jointes à l'envoi : 10 fichiers maximum, 20 Mo par fichier, 25 Mo au total. En dessous de
+  3 Mo un fichier est joint directement ; au-delà, il est envoyé par morceaux (session d'envoi Graph).
+  Le message passe par un brouillon Outlook, supprimé automatiquement si l'envoi échoue.
+- Pas de transfert de message ; les images incluses dans le corps (`cid:`) ne s'affichent pas.
 - Dossiers : les six dossiers standard uniquement (pas les sous-dossiers personnalisés).
 - Pas de notification de nouveau mail (la liste se rafraîchit à l'ouverture / au changement de dossier).
 - Teams : réunions uniquement ; la messagerie Teams (chats, canaux) n'est pas intégrée.

@@ -252,6 +252,10 @@ en SSH. Il est inactif tant que la variable de dépôt `DEPLOY_ENABLED=true` et 
 `SERVER_HOST`, `SERVER_USER`, `SERVER_SSH_KEY` (clé dédiée au déploiement, pas une clé
 personnelle) et `DEPLOY_PATH` (`/opt/wagadu/wagadu-africa`) ne sont pas définis.
 
+Le service worker du Hub (`public/sw.js`) sert les pages **réseau d'abord** (repli sur le cache si
+le réseau est absent ou plus lent que 4 s) : une nouvelle version s'affiche dès le premier
+chargement. Pour forcer le vidage des anciens caches des navigateurs, changer la constante `CACHE`.
+
 Retour arrière : chaque image est aussi étiquetée avec le SHA du commit. Pour revenir à une
 version précédente : `IMAGE_TAG=<sha-du-commit> docker compose pull backend frontend` puis
 `IMAGE_TAG=<sha-du-commit> docker compose up -d --no-deps backend frontend celery-worker celery-beat`.

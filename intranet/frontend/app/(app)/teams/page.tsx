@@ -2,15 +2,19 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
-import { CalendarItem, isReconnectError, parseEmails } from "@/lib/microsoft";
+import { CalendarItem, MEETING_TABS, isReconnectError, parseEmails } from "@/lib/microsoft";
 import { Icon } from "@/components/Icon";
+import { SectionTabs } from "@/components/SectionTabs";
 import { MicrosoftGate } from "@/components/microsoft/MicrosoftGate";
 
 export default function TeamsPage() {
   return (
-    <MicrosoftGate page="teams" title="Réunions Teams">
-      {({ reloadStatus }) => <Meetings onReconnect={reloadStatus} />}
-    </MicrosoftGate>
+    <div className="space-y-4">
+      <SectionTabs tabs={MEETING_TABS} />
+      <MicrosoftGate page="teams" title="Réunions Teams">
+        {({ reloadStatus }) => <Meetings onReconnect={reloadStatus} />}
+      </MicrosoftGate>
+    </div>
   );
 }
 

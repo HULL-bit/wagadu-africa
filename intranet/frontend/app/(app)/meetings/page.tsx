@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useApi } from "@/lib/useApi";
 import { Meeting } from "@/lib/comms";
 import { Paginated } from "@/lib/types";
+import { MEETING_TABS } from "@/lib/microsoft";
+import { SectionTabs } from "@/components/SectionTabs";
 
 const STATUS_STYLE: Record<string, string> = {
   scheduled: "bg-wagadu-sand",
@@ -21,6 +23,7 @@ export default function MeetingsPage() {
 
   return (
     <div className="space-y-4">
+      <SectionTabs tabs={MEETING_TABS} />
       <div className="flex items-center justify-between">
         <h1 className="font-display text-2xl text-wagadu-brown">Réunions</h1>
         <Link href="/meetings/new" className="btn-primary">Planifier une réunion</Link>

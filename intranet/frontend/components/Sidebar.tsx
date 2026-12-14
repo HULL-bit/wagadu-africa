@@ -8,7 +8,16 @@ import { useAuth } from "@/lib/auth";
 import { Avatar } from "@/components/Avatar";
 import { Icon, IconName } from "@/components/Icon";
 
-type Item = { href: string; label: string; perm?: string; icon: IconName };
+type Item = {
+  href: string;
+  label: string;
+  perm?: string;
+  icon: IconName;
+  /** Autres chemins qui gardent l'entrée active (onglets regroupés sous ce menu). */
+  also?: string[];
+  /** Sans cette permission, l'entrée mène à `href` de repli (ex. Outlook seul). */
+  fallback?: { perm: string; href: string };
+};
 type Group = { id: string; label: string; anyPerm?: string[]; items: Item[] };
 
 const GROUPS: Group[] = [
@@ -33,11 +42,9 @@ const GROUPS: Group[] = [
     label: "Travail",
     items: [
       { href: "/tasks/board", label: "Suivi des tâches", perm: "tasks.assign", icon: "kanban" },
-      { href: "/mail", label: "Courrier", perm: "mail.view", icon: "mail" },
-      { href: "/outlook", label: "Mails Outlook", icon: "mail" },
+      { href: "/mail", label: "Courrier", icon: "mail", also: ["/outlook"], fallback: { perm: "mail.view", href: "/outlook" } },
       { href: "/documents", label: "Documents", perm: "documents.view", icon: "folder" },
-      { href: "/meetings", label: "Réunions", icon: "video" },
-      { href: "/teams", label: "Réunions Teams", icon: "video" },
+      { href: "/meetings", label: "Réunions", icon: "video", also: ["/teams"] },
       { href: "/messagerie", label: "Messagerie", icon: "chat" },
     ],
   },
@@ -154,9 +161,10 @@ export function Sidebar() {
                 </button>
               )}
               {!collapsed[g.id] && g.items.map((i) => {
-                const active = pathname === i.href || pathname.startsWith(i.href + "/");
+                const active = [i.href, ...(i.also ?? [])].some((h) => pathname === h || pathname.startsWith(h + "/"));
+                const target = i.fallback && !can(i.fallback.perm) ? i.fallback.href : i.href;
                 return (
-                  <Link key={i.href} href={i.href} onClick={() => setOpen(false)}
+                  <Link key={i.href} href={target} onClick={() => setOpen(false)}
                     className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] transition-colors ${
                       active ? "bg-wagadu-gold text-wagadu-ebony font-semibold" : "font-medium hover:bg-white/10"
                     }`}>

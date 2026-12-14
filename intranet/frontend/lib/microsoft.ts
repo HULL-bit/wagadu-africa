@@ -1,3 +1,4 @@
+import type { Tab } from "@/components/SectionTabs";
 import { ApiError, tokenStore } from "./api";
 
 const BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "/api/v1";
@@ -64,6 +65,36 @@ export interface CalendarItem {
   is_organizer: boolean;
   attendee_count: number;
   web_link: string;
+}
+
+/** Onglets : Outlook et Teams sont regroupés avec le courrier / les réunions du Hub. */
+export const MAIL_TABS: Tab[] = [
+  { href: "/mail", label: "Registre du courrier", perm: "mail.view" },
+  { href: "/outlook", label: "Boîte Outlook" },
+];
+export const MEETING_TABS: Tab[] = [
+  { href: "/meetings", label: "Réunions du Hub" },
+  { href: "/teams", label: "Réunions Teams" },
+];
+
+// Mêmes limites que le serveur (apps/microsoft/services.py).
+export const MAX_FILES = 10;
+export const MAX_FILE_BYTES = 20 * 1024 * 1024;
+export const MAX_TOTAL_BYTES = 25 * 1024 * 1024;
+
+const mo = (n: number) => `${Math.round(n / 1024 / 1024)} Mo`;
+
+/** Vérifie les pièces jointes avant l'envoi ; renvoie un message d'erreur ou null. */
+export function validateAttachments(files: { name: string; size: number }[]): string | null {
+  if (files.length > MAX_FILES) return `${MAX_FILES} pièces jointes maximum.`;
+  let total = 0;
+  for (const f of files) {
+    if (f.size === 0) return `« ${f.name} » est vide.`;
+    if (f.size > MAX_FILE_BYTES) return `« ${f.name} » dépasse ${mo(MAX_FILE_BYTES)}.`;
+    total += f.size;
+  }
+  if (total > MAX_TOTAL_BYTES) return `Pièces jointes trop volumineuses (${mo(MAX_TOTAL_BYTES)} au total maximum).`;
+  return null;
 }
 
 const EMAIL_RE = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;

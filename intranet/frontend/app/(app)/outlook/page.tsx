@@ -9,19 +9,24 @@ import {
   MailFolder,
   MailSummary,
   downloadAttachment,
+  MAIL_TABS,
   isReconnectError,
   messagePath,
 } from "@/lib/microsoft";
 import { Icon } from "@/components/Icon";
+import { SectionTabs } from "@/components/SectionTabs";
 import { MicrosoftGate } from "@/components/microsoft/MicrosoftGate";
 import { MailBody } from "@/components/microsoft/MailBody";
 import { ComposeMode, MailCompose } from "@/components/microsoft/MailCompose";
 
 export default function OutlookPage() {
   return (
-    <MicrosoftGate page="outlook" title="Boîte mail Outlook">
-      {({ reloadStatus }) => <Mailbox onReconnect={reloadStatus} />}
-    </MicrosoftGate>
+    <div className="space-y-4">
+      <SectionTabs tabs={MAIL_TABS} />
+      <MicrosoftGate page="outlook" title="Boîte mail Outlook">
+        {({ reloadStatus }) => <Mailbox onReconnect={reloadStatus} />}
+      </MicrosoftGate>
+    </div>
   );
 }
 

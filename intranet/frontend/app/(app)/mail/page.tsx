@@ -7,6 +7,8 @@ import { useAuth } from "@/lib/auth";
 import { Paginated } from "@/lib/types";
 import { MailItem } from "@/lib/hr";
 import { tokenStore } from "@/lib/api";
+import { MAIL_TABS } from "@/lib/microsoft";
+import { SectionTabs } from "@/components/SectionTabs";
 
 const STATUS_STYLE: Record<string, string> = {
   received: "bg-wagadu-sand",
@@ -37,6 +39,7 @@ export default function MailPage() {
 
   return (
     <div className="space-y-4">
+      <SectionTabs tabs={MAIL_TABS} />
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h1 className="font-display text-2xl text-wagadu-brown">Registre du courrier</h1>
         <div className="flex gap-2">
