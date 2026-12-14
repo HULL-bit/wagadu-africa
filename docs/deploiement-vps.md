@@ -223,6 +223,38 @@ défaut (`ghcr.io/hull-bit/wagadu-hub-*`) avec fallback sur un `build:` local
 si l'image n'existe pas encore — voir `docker-compose.yml`. Le site public et
 Directus se construisent/tirent de la même façon.
 
+## Mise à jour du Hub sans construire sur le VPS (images GHCR)
+
+Le VPS est trop juste en RAM pour `next build`. Le workflow
+`.github/workflows/hub-images.yml` construit le backend et le frontend du Hub sur
+GitHub à chaque push sur `main` qui touche `intranet/backend/` ou `intranet/frontend/`,
+et les publie dans `ghcr.io/hull-bit/wagadu-hub-{backend,frontend}`. Sur le VPS :
+
+```bash
+cd /opt/wagadu/wagadu-africa && git pull
+cd intranet/infra
+docker compose pull backend frontend
+docker compose up -d --no-deps backend frontend celery-worker celery-beat
+docker compose ps
+```
+
+`--no-deps` + noms explicites : le site, Directus, la base et Caddy ne sont pas redémarrés.
+Les migrations s'appliquent au démarrage du backend.
+
+**Prérequis, une seule fois** : le VPS ne s'authentifie pas auprès de GHCR, donc les deux
+paquets doivent être **publics** (GitHub → profil → *Packages* → `wagadu-hub-backend` puis
+`wagadu-hub-frontend` → *Package settings* → *Change visibility* → *Public*). Les images ne
+contiennent que du code public ; aucun secret n'y est intégré (ils viennent du `.env`).
+Alternative : `docker login ghcr.io` sur le VPS avec un jeton `read:packages`.
+
+**Déploiement automatique (facultatif)** : le job `deploy` du workflow fait ces commandes
+en SSH. Il est inactif tant que la variable de dépôt `DEPLOY_ENABLED=true` et les secrets
+`SERVER_HOST`, `SERVER_USER`, `SERVER_SSH_KEY` (clé dédiée au déploiement, pas une clé
+personnelle) et `DEPLOY_PATH` (`/opt/wagadu/wagadu-africa`) ne sont pas définis.
+
+Retour arrière : les images précédentes restent en cache local ; `docker tag <image>:<ancien>`
+puis `docker compose up -d --no-deps backend frontend`.
+
 ## ⚠️ Après CHAQUE reconstruction de `site` : revalider le contenu
 
 `docker build` n'a pas accès réseau à Directus (conteneurs séparés, pas
